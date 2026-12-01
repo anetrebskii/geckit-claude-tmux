@@ -2095,7 +2095,7 @@ function terminalScreen(text2) {
     const signature = JSON.stringify({ title, options });
     return { kind: "question", title, options, focus, signature, trust, trustFocus, multiple };
   }
-  const busy = lines.some((line) => /^\s*[✻✽✶✳✢·*].*(?:…|\.\.\.|esc to interrupt|ctrl\+c to interrupt|escape to interrupt)/i.test(line));
+  const busy = lines.some((line) => /^\s*[✻✽✶✳✢·*].*(?:…|\.\.\.(?=\s|[│┃(]|$)|esc to interrupt|ctrl\+c to interrupt|escape to interrupt)/i.test(line));
   const bordered = prompt > 0 && /^\s*[─━-]{3}/.test(lines[prompt - 1]) && /^\s*[─━-]{3}/.test(lines[prompt + 1] ?? "");
   const blockedAt = lines.slice(0, prompt).findLastIndex((line) => /^\s*[●•]?\s*UserPromptSubmit operation blocked by hook:\s*$/.test(line));
   const blocked = bordered && blockedAt !== -1 ? lines.slice(blockedAt, prompt - 1).join("\n").replace(/^\s*[●•]\s*/, "").split("\n\nOriginal prompt:")[0].trim() : void 0;

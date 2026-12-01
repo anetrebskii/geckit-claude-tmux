@@ -139,6 +139,22 @@ test('recognizes native states without interpreting reply text as a selection', 
   assert.deepEqual(native.options.map((one) => one.label), ['Red', 'Blue', 'Type something.', 'Chat about this'])
   assert.equal(terminalScreen('Quick safety check:\nIs this a project you created or one you trust?\nEnter to confirm').trust, true)
 })
+
+test('treats a completed git status report beside the divider as idle', () => {
+  const report = [
+    '  * main...origin/main',
+    '',
+    '✔ Goal achieved (22s · 1 turn · 2.1k tokens)',
+    '',
+    '✻ Cooked for 22s · done 9:20 AM',
+    '[ Formula skills · sign in ]',
+    '',
+  ].map((line) => line.padEnd(77) + '│').join('\n')
+  const prompt = idle.replace('Try "ask anything"', '')
+  assert.equal(terminalScreen(report + '\n' + prompt).kind, 'idle')
+  assert.equal(terminalScreen(report + '\n* Working... (12s)\n' + prompt).kind, 'working')
+})
+
 const checkboxQuestion = `Previous reply
 ────────────────────
 ← ☐ Schedule ✔ Submit →
