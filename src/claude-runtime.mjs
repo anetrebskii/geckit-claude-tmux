@@ -1291,7 +1291,7 @@ async function filesIn(folder) {
   return files;
 }
 var within2 = (path, folder) => path === folder || path.startsWith(`${folder}/`);
-async function listClaude(root) {
+async function listClaude(root, include) {
   const heads = await names(root);
   const own = heads.map(slug);
   const near = (await readdir(base()).catch(() => [])).filter((name) => own.some((one) => name.startsWith(`${one}-`)));
@@ -1300,7 +1300,7 @@ async function listClaude(root) {
     ...(await Promise.all(near.map(async (name) => (await filesIn(join2(base(), name))).map((file) => ({ ...file, near: true }))))).flat()
   ];
   const below = (cwd) => cwd !== void 0 && !heads.includes(cwd) && heads.some((head) => within2(cwd, head)) ? cwd : void 0;
-  const found = await rowsOf(files, (row, file) => !("near" in file) || below(row.cwd) !== void 0, MOST2);
+  const found = await rowsOf(include === undefined ? files : files.filter((file) => include(file.id)), (row, file) => !("near" in file) || below(row.cwd) !== void 0, MOST2);
   return found.map((row) => {
     const at = below(row.cwd);
     return at === void 0 ? row : { ...row, below: at };

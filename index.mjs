@@ -1313,7 +1313,7 @@ async function filesIn(folder) {
   return files;
 }
 var within2 = (path, folder) => path === folder || path.startsWith(`${folder}/`);
-async function listClaude(root) {
+async function listClaude(root, include) {
   const heads = await names(root);
   const own = heads.map(slug);
   const near = (await readdir(base()).catch(() => [])).filter((name) => own.some((one) => name.startsWith(`${one}-`)));
@@ -1322,7 +1322,7 @@ async function listClaude(root) {
     ...(await Promise.all(near.map(async (name) => (await filesIn(join2(base(), name))).map((file) => ({ ...file, near: true }))))).flat()
   ];
   const below = (cwd) => cwd !== void 0 && !heads.includes(cwd) && heads.some((head) => within2(cwd, head)) ? cwd : void 0;
-  const found = await rowsOf(files, (row, file) => !("near" in file) || below(row.cwd) !== void 0, MOST2);
+  const found = await rowsOf(include === void 0 ? files : files.filter((file) => include(file.id)), (row, file) => !("near" in file) || below(row.cwd) !== void 0, MOST2);
   return found.map((row) => {
     const at2 = below(row.cwd);
     return at2 === void 0 ? row : { ...row, below: at2 };
@@ -2818,21 +2818,30 @@ function create(context = {}) {
       const plan2 = await usage.plan();
       return { windows: new Map(models.map((model) => [model, known.find((one) => one.value === model || one.id === model)?.contextWindow])), ...plan2 === void 0 ? {} : { plan: plan2 } };
     },
-    list: async (roots) => {
+    list: async (roots, include) => {
       const rows = [];
       const paths = /* @__PURE__ */ new Set();
       for (const root of roots) {
-        for (const { below, ...row } of await listClaude(root).catch(() => [])) {
+        for (const { below, ...row } of await listClaude(root, include).catch(() => [])) {
           const folder = below ?? root;
           const path = await claudeFile(folder, row.id);
           if (path !== void 0) paths.add(path);
-          const tasks = path === void 0 ? [] : await discovery.read(folder, row.id, path).catch(() => []);
+          const tasks = include === void 0 && path !== void 0 ? await discovery.read(folder, row.id, path).catch(() => []) : [];
           rows.push({ ...row, root: folder, ...below === void 0 ? {} : { project: root }, ...tasks.length === 0 ? {} : { tasks } });
         }
       }
       discovery.retain(paths);
       return rows;
     },
+    listBackgroundTasks: async (rows) => (await Promise.all(rows.map(async ({ root, id }) => {
+      const path = await claudeFile(root, id);
+      if (path === void 0) return { id, tasks: [] };
+      try {
+        return { id, tasks: await discovery.read(root, id, path) };
+      } catch {
+        return void 0;
+      }
+    }))).filter((row) => row !== void 0),
     search: (roots, asked) => searchClaude(roots, asked),
     hidden: (from, to, include) => everyClaude(from, to, include),
     create: async () => randomUUID2(),

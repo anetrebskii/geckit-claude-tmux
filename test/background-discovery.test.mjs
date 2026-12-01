@@ -3,6 +3,7 @@ import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { backgroundDiscovery } from '../src/background-discovery.mjs'
+import { create } from '../index.mjs'
 import { ACTIVITY_WINDOW, backgroundTasks } from '../src/background-tasks.mjs'
 
 const base = Date.parse('2026-11-05T16:54:00Z')
@@ -119,4 +120,31 @@ test('one notice that ends several shell tasks stops every one of them', async (
     const tasks = await backgroundDiscovery({}, () => base).read(folder, 'parent', path)
     assert.deepEqual(tasks.map((t) => [t.id, t.status, t.ended]), [['one', 'stopped', base], ['two', 'stopped', base], ['three', 'stopped', base]])
   } finally { await rm(folder, { recursive: true, force: true }) }
+})
+
+
+test('serves eligible summaries before discovery and supports older hosts in the same bundle', async () => {
+  const config = await mkdtemp('/private/tmp/discovery-list-')
+  const previous = process.env.CLAUDE_CONFIG_DIR
+  process.env.CLAUDE_CONFIG_DIR = config
+  const project = '/work/test'
+  const files = join(config, 'projects', '-work-test')
+  const asked = entry(base, 'user', { cwd: project, message: { content: 'Fixture conversation' } })
+  try {
+    await mkdir(files, { recursive: true })
+    await writeFile(join(files, 'owned.jsonl'), lines([asked, launch(base + 1, 'one'), done(base + 2, 'one')]))
+    await writeFile(join(files, 'external.jsonl'), lines([asked]))
+    const plugin = create()
+    const summaries = await plugin.list([project], id => id === 'owned')
+    assert.deepEqual(summaries.map(row => [row.id, row.tasks]), [['owned', undefined]])
+    const discovered = await plugin.listBackgroundTasks(summaries)
+    assert.deepEqual(discovered.map(row => [row.id, row.tasks.map(task => task.status)]), [['owned', ['completed']]])
+    const inline = await plugin.list([project])
+    assert.deepEqual(inline.map(row => row.id).sort(), ['external', 'owned'])
+    assert.deepEqual(inline.find(row => row.id === 'owned').tasks, discovered[0].tasks)
+  } finally {
+    if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR
+    else process.env.CLAUDE_CONFIG_DIR = previous
+    await rm(config, { recursive: true, force: true })
+  }
 })

@@ -707,21 +707,30 @@ function create(context = {}) {
       const plan = await usage.plan();
       return { windows: new Map(models.map((model) => [model, known.find((one) => one.value === model || one.id === model)?.contextWindow])), ...plan === void 0 ? {} : { plan } };
     },
-    list: async (roots) => {
+    list: async (roots, include) => {
       const rows = [];
       const paths = new Set();
       for (const root of roots) {
-        for (const { below, ...row } of await claude.listClaude(root).catch(() => [])) {
+        for (const { below, ...row } of await claude.listClaude(root, include).catch(() => [])) {
           const folder = below ?? root;
           const path = await claude.claudeFile(folder, row.id);
           if (path !== undefined) paths.add(path);
-          const tasks = path === undefined ? [] : await discovery.read(folder, row.id, path).catch(() => []);
+          const tasks = include === undefined && path !== undefined ? await discovery.read(folder, row.id, path).catch(() => []) : [];
           rows.push({ ...row, root: folder, ...(below === undefined ? {} : { project: root }), ...(tasks.length === 0 ? {} : { tasks }) });
         }
       }
       discovery.retain(paths);
       return rows;
     },
+    listBackgroundTasks: async (rows) => (await Promise.all(rows.map(async ({ root, id }) => {
+      const path = await claude.claudeFile(root, id);
+      if (path === undefined) return { id, tasks: [] };
+      try {
+        return { id, tasks: await discovery.read(root, id, path) };
+      } catch {
+        return undefined;
+      }
+    }))).filter((row) => row !== undefined),
     search: (roots, asked) => claude.searchClaude(roots, asked),
     hidden: (from, to, include) => claude.everyClaude(from, to, include),
     create: async () => randomUUID(),
