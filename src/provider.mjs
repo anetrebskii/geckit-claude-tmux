@@ -732,6 +732,7 @@ function create(context = {}) {
       return { id: randomUUID(), fork: { from: id, ...point === void 0 ? {} : { at: point } }, begun: false, items: items.slice(0, upTo + 1) };
     },
     has: async (root, id) => await claude.claudeFile(root, id) !== void 0,
+    recent: (root, id, count) => claude.readRecentClaudeSession(root, id, count),
     read: (root, id) => claude.readClaudeSession(root, id),
     links: (root, id) => claude.readLinks(root, id),
     goal: (root, id) => claude.readGoal(root, id),

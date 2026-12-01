@@ -35,6 +35,7 @@ __export(claude_runtime_exports, {
   readGoal: () => readGoal,
   readLinks: () => readLinks,
   readMcp: () => readMcp,
+  readRecentClaudeSession: () => readRecentClaudeSession,
   searchClaude: () => searchClaude
 });
 import { createRequire as geckitCreateRequire } from "node:module";
@@ -1403,6 +1404,62 @@ async function entriesOf(path, wanted = () => true) {
 }
 var kept = /* @__PURE__ */ new Map();
 var KEEP = 8;
+var isStep = (item) => item.kind === "did" || item.kind === "thought" || item.kind === "wrote" || item.kind === "card" && item.card.answered !== void 0;
+var runKey = (first) => `steps:${first}`;
+function collapse(items) {
+  const out = [];
+  let ids = [];
+  let latest;
+  let images = [];
+  const close = () => {
+    const first = ids[0];
+    if (first !== void 0)
+      out.push({ kind: "steps", id: runKey(first), ids, ...latest === void 0 ? {} : { latest }, ...images.length === 0 ? {} : { images } });
+    ids = [];
+    latest = void 0;
+    images = [];
+  };
+  for (const item of items) {
+    if (!isStep(item)) {
+      close();
+      out.push(item);
+      continue;
+    }
+    ids.push(item.id);
+    if (item.kind === "did") {
+      latest = item.what;
+      images.push(...item.images ?? []);
+    }
+  }
+  close();
+  return out;
+}
+var RECENT_SCAN_LIMIT = 4 * 1024 * 1024;
+async function readRecentClaudeSession(root, id, count) {
+  const path = await claudeFile(root, id);
+  if (path === void 0) return void 0;
+  const file = await open(path, "r");
+  try {
+    const { size, mtimeMs } = await file.stat();
+    const was = kept.get(path);
+    if (size <= EDGE || was?.size === size && was.written === mtimeMs) return void 0;
+    const quietFor = Date.now() - mtimeMs;
+    const limit = Math.min(size, RECENT_SCAN_LIMIT);
+    for (let length = EDGE; length < size; length = Math.min(length * 2, limit)) {
+      const from = size - length;
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, from);
+      if (bytesRead !== length) return void 0;
+      const entries = linesIn(buffer, from, size, () => void 0);
+      const start = entries.findIndex((entry) => typed(entry) !== "");
+      const items = start === -1 ? [] : replayClaude(root, entries.slice(start), quietFor);
+      if (collapse(items).length > count) return items;
+      if (length === limit) break;
+    }
+    return void 0;
+  } finally {
+    await file.close();
+  }
+}
 async function readClaudeSession(root, id) {
   const path = await claudeFile(root, id);
   return path === void 0 ? void 0 : readSessionAt(path, root);
@@ -2786,6 +2843,7 @@ function create(context = {}) {
       return { id: randomUUID2(), fork: { from: id, ...point === void 0 ? {} : { at: point } }, begun: false, items: items.slice(0, upTo + 1) };
     },
     has: async (root, id) => await claudeFile(root, id) !== void 0,
+    recent: (root, id, count) => readRecentClaudeSession(root, id, count),
     read: (root, id) => readClaudeSession(root, id),
     links: (root, id) => readLinks(root, id),
     goal: (root, id) => readGoal(root, id),
