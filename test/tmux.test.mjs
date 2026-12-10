@@ -137,6 +137,8 @@ test('recognizes native states without interpreting reply text as a selection', 
   assert.equal(native.kind, 'question')
   assert.equal(native.title, '☐ Color\nWhich option do you choose?')
   assert.deepEqual(native.options.map((one) => one.label), ['Red', 'Blue', 'Type something.', 'Chat about this'])
+  const long = Array.from({ length: 9 }, (_, at) => `| line ${at + 1}`).join('\n')
+  assert.equal(terminalScreen(`Previous reply\n────────────────────\n ☐ Acceptance\n\nRecord this?\n${long}\n\n❯ 1. Approve\n  2. Not yet\n  3. Type something.\nEnter to select · Esc to cancel`).title, `☐ Acceptance\nRecord this?\n${long}`)
   assert.equal(terminalScreen('Quick safety check:\nIs this a project you created or one you trust?\nEnter to confirm').trust, true)
 })
 

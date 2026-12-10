@@ -82,7 +82,8 @@ function terminalScreen(text) {
     const first = group[0]?.at ?? selected
     const border = lines.slice(0, first).findLastIndex((line) => /^\s*[─━-]{3}/.test(line))
     const above = lines.slice(border + 1, first).filter((line) => line.trim() !== '')
-    const title = (hook ? lines.slice(hookAt, first) : review ? lines.slice(lines.findLastIndex((line, at) => at < first && line.trim() === 'Review your answers'), first) : above.slice(-6)).map((line) => line.trim()).join('\n').trim() || 'Choose an option'
+    // A dialog's top border bounds the question, so keep all of it: Claude Code writes AskUserQuestion to the transcript only after the answer.
+    const title = (hook ? lines.slice(hookAt, first) : review ? lines.slice(lines.findLastIndex((line, at) => at < first && line.trim() === 'Review your answers'), first) : border === -1 ? above.slice(-6) : above).map((line) => line.trim()).join('\n').trim() || 'Choose an option'
     const options = group.map(({ number, label, input }) => ({ number, label, ...input ? { input } : {} }))
     const focus = group.findIndex((option) => option.at === selected)
     const signature = JSON.stringify({ title, options })
