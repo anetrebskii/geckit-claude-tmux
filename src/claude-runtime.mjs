@@ -1577,9 +1577,13 @@ import { homedir as homedir4 } from "node:os";
 import { createInterface as createInterface3 } from "node:readline";
 var string5 = (value) => typeof value === "string" ? value : "";
 var PATIENCE3 = 15e3;
+function effortLevel(value) {
+  return value === "low" || value === "medium" || value === "high" || value === "xhigh" || value === "max";
+}
 function claudeModelsFrom(answer) {
   const listed = answer["models"];
   if (!Array.isArray(listed)) return void 0;
+  const defaultId = string5(listed.find((one) => one?.value === "default")?.resolvedModel);
   const unusable = answer["unavailable_models"];
   const models = [];
   for (const [raw, off] of [
@@ -1595,12 +1599,16 @@ function claudeModelsFrom(answer) {
     const version = modelVersion(id);
     const contextWindow = one["contextWindow"];
     const maxOutputTokens = one["maxOutputTokens"];
+    const levels = one["supportedEffortLevels"];
+    const reasoning = disabled || !Array.isArray(levels) ? [] : levels.filter(effortLevel).map((value) => ({ value, says: "" }));
     models.push({
       value,
       name: string5(one["displayName"]) || value,
       ...says === "" ? {} : { says },
       ...id === "" ? {} : { id },
       ...version === void 0 ? {} : { version },
+      ...id !== "" && id === defaultId ? { isDefault: true } : {},
+      ...reasoning.length === 0 ? {} : { reasoning },
       ...typeof contextWindow === "number" && contextWindow > 0 ? { contextWindow } : {},
       ...typeof maxOutputTokens === "number" && maxOutputTokens > 0 ? { maxOutputTokens } : {},
       ...!disabled && typeof one["supportsAdaptiveThinking"] === "boolean" ? { supportsAdaptiveThinking: one["supportsAdaptiveThinking"] } : {},

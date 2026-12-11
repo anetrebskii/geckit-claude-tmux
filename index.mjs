@@ -1590,9 +1590,13 @@ function readMcp(root, change, launch) {
 }
 var string5 = (value) => typeof value === "string" ? value : "";
 var PATIENCE3 = 15e3;
+function effortLevel(value) {
+  return value === "low" || value === "medium" || value === "high" || value === "xhigh" || value === "max";
+}
 function claudeModelsFrom(answer) {
   const listed = answer["models"];
   if (!Array.isArray(listed)) return void 0;
+  const defaultId = string5(listed.find((one) => one?.value === "default")?.resolvedModel);
   const unusable = answer["unavailable_models"];
   const models = [];
   for (const [raw, off] of [
@@ -1608,12 +1612,16 @@ function claudeModelsFrom(answer) {
     const version = modelVersion(id);
     const contextWindow = one["contextWindow"];
     const maxOutputTokens = one["maxOutputTokens"];
+    const levels = one["supportedEffortLevels"];
+    const reasoning = disabled || !Array.isArray(levels) ? [] : levels.filter(effortLevel).map((value2) => ({ value: value2, says: "" }));
     models.push({
       value,
       name: string5(one["displayName"]) || value,
       ...says === "" ? {} : { says },
       ...id === "" ? {} : { id },
       ...version === void 0 ? {} : { version },
+      ...id !== "" && id === defaultId ? { isDefault: true } : {},
+      ...reasoning.length === 0 ? {} : { reasoning },
       ...typeof contextWindow === "number" && contextWindow > 0 ? { contextWindow } : {},
       ...typeof maxOutputTokens === "number" && maxOutputTokens > 0 ? { maxOutputTokens } : {},
       ...!disabled && typeof one["supportsAdaptiveThinking"] === "boolean" ? { supportsAdaptiveThinking: one["supportsAdaptiveThinking"] } : {},
@@ -2078,12 +2086,14 @@ var typingDelay = () => 15 + Math.floor(Math.random() * 31);
 var object4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
 var string8 = (value) => typeof value === "string" ? value : "";
 var quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+var effortLevel2 = (value) => value === "low" || value === "medium" || value === "high" || value === "xhigh" || value === "max";
 var terminalArgs = (options, config) => [
   "--permission-mode",
   options.mode,
   "--settings",
   JSON.stringify({ claudeMdExcludes: [join6(config, "GECKIT.md")] }),
   ...options.model === void 0 ? [] : ["--model", options.model],
+  ...effortLevel2(options.reasoning) ? ["--effort", options.reasoning] : [],
   ...options.resume ? ["--resume", options.id] : ["--session-id", options.id],
   ...options.resume || options.fork === void 0 ? [] : ["--fork-session", "--resume", options.fork.from, ...options.fork.at === void 0 ? [] : ["--resume-session-at", options.fork.at]],
   ...options.browser === void 0 ? [] : ["--no-chrome", "--plugin-dir", options.browser.pluginDir, "--append-system-prompt", options.browser.rule]

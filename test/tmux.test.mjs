@@ -29,6 +29,18 @@ test('starts claude without Claude in Chrome and with the GeckIt browser plugin 
   assert.deepEqual(args.slice(-5), ['--no-chrome', '--plugin-dir', '/data/claude-plugin', '--append-system-prompt', 'Use geckit browser'])
 })
 
+test('sets reasoning effort for new and resumed terminal sessions', () => {
+  const options = { id: 'session', root: '/work', mode: 'manual' }
+  for (const resume of [false, true]) {
+    const args = terminalArgs({ ...options, resume, reasoning: 'xhigh' }, '/config')
+    assert.equal(args[args.indexOf('--effort') + 1], 'xhigh')
+    assert.equal(args[args.indexOf(resume ? '--resume' : '--session-id') + 1], 'session')
+  }
+  for (const reasoning of [undefined, '', 'ultra']) {
+    assert.equal(terminalArgs({ ...options, reasoning }, '/config').includes('--effort'), false)
+  }
+})
+
 test('uses the full AskUserQuestion text when its options are on screen', () => {
   const screen = { title: 'cut tail', options: [{ label: 'Send' }, { label: 'Skip' }, { label: 'Type something.' }] }
   const asked = { id: 'use', questions: [{ header: 'Bob', question: 'Bob asks for access.\nDraft: ok', options: [{ label: 'Send', description: 'Goes to Bob.' }, { label: 'Skip' }] }] }

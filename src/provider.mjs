@@ -14,10 +14,12 @@ const typingDelay = () => 15 + Math.floor(Math.random() * 31);
 const object = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
 const string = (value) => typeof value === "string" ? value : "";
 const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+const effortLevel = (value) => value === "low" || value === "medium" || value === "high" || value === "xhigh" || value === "max";
 const terminalArgs = (options, config) => [
   "--permission-mode", options.mode,
   "--settings", JSON.stringify({ claudeMdExcludes: [join(config, "GECKIT.md")] }),
   ...options.model === void 0 ? [] : ["--model", options.model],
+  ...effortLevel(options.reasoning) ? ["--effort", options.reasoning] : [],
   ...options.resume ? ["--resume", options.id] : ["--session-id", options.id],
   ...options.resume || options.fork === void 0 ? [] : ["--fork-session", "--resume", options.fork.from, ...options.fork.at === void 0 ? [] : ["--resume-session-at", options.fork.at]],
   ...options.browser === void 0 ? [] : ["--no-chrome", "--plugin-dir", options.browser.pluginDir, "--append-system-prompt", options.browser.rule]
