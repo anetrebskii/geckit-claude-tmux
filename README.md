@@ -40,6 +40,10 @@ An updated GeckIt host passes `context.log` to this library. Its file is `<GeckI
 
 Follow the file with `tail -F`. Count `usage.command.sent` to audit actual `/usage` submissions, rather than `limits.host.requested` (app polling). `usage.check.started/completed/failed/skipped` records check IDs, messages since the last check, outcomes and next allowed check times. Skip reasons distinguish `no-new-messages`, `cooldown` and `in-flight`. `message.sent` records accepted ordinary/Send now delivery without its text. Session lifecycle and turn outcomes omit prompts, replies and tool arguments. The host adds timestamps, plugin identity and load correlation. The first check initializes limits; later checks require a successful send and the cooldown.
 
+## Provider icon
+
+Monochrome Claude mark in a terminal frame, based on the [Claude icon in bb](https://github.com/get-bb/bb).
+
 ## Verification
 
 Run `npm test` (`node --test test/tmux.test.mjs`). The tests use a fake Claude program inside real tmux; no model account is needed. On a machine with active tmux sessions, set `TMUX_TMPDIR` to a private directory to isolate the test server.

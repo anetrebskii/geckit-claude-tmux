@@ -4,6 +4,27 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// geckit-plugin.json
+var geckit_plugin_default = {
+  apiVersion: 1,
+  entry: "index.mjs",
+  provider: {
+    id: "claude-tmux",
+    family: "claude",
+    transport: "tmux",
+    name: "Claude Code (tmux)",
+    shortName: "Claude",
+    icon: "tmux",
+    iconPath: "M2.5 2h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1ZM1.5 5h13M4 3.5h.01M6 3.5h.01M8 6.8v5.4M5.3 9.5h5.4M6.1 7.6l3.8 3.8M6.1 11.4l3.8-3.8",
+    browser: "claude",
+    loginCommand: "claude auth login",
+    planName: "Claude",
+    localOnly: true,
+    source: "https://github.com/anetrebskii/geckit-claude-tmux",
+    instructions: "own"
+  }
+};
+
 // src/provider.mjs
 import { execFile as execFile3 } from "node:child_process";
 import { randomUUID as randomUUID2 } from "node:crypto";
@@ -2801,7 +2822,8 @@ function create(context = {}) {
     transport: "tmux",
     name: "Claude Code (tmux)",
     shortName: "Claude",
-    icon: "claude",
+    icon: geckit_plugin_default.provider.icon,
+    iconPath: geckit_plugin_default.provider.iconPath,
     browser: "claude",
     loginCommand: "claude auth login",
     planName: "Claude",

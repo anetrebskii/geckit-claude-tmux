@@ -1,3 +1,4 @@
+import manifest from "../geckit-plugin.json" with { type: "json" };
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -695,7 +696,7 @@ function create(context = {}) {
   let browser;
   return {
     id: "claude-tmux", family: "claude", transport: "tmux",
-    name: "Claude Code (tmux)", shortName: "Claude", icon: "claude", browser: "claude",
+    name: "Claude Code (tmux)", shortName: "Claude", icon: manifest.provider.icon, iconPath: manifest.provider.iconPath, browser: "claude",
     loginCommand: "claude auth login", planName: "Claude", localOnly: true,
     available: true, subscriptionOnly: true, images: true, remoteControl: false, nativeGoals: false, idleMs: 3600000, waitForExit: true,
     instructions: "own", setInstructions: async (_enabled, _names, given) => { browser = given; },
