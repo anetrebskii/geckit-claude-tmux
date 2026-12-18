@@ -146,3 +146,20 @@ test('question IDs remain unique when a new driver resumes the same conversation
     assert.deepEqual((await next.logs()).filter(entry => entry.choice).map(entry => entry.choice), ['B'])
   } finally { await next.cleanup() }
 })
+
+test('submits a literal trailing backslash once for typed and injected prompts', { skip: binary === undefined, timeout: 15000 }, async () => {
+  const f = await fixture()
+  try {
+    const typed = 'Где изменения?\\'
+    const injected = 'next\nC:\\folder\\'
+    f.driver.send(typed)
+    await until(() => f.ended().length === 1, 250)
+    f.driver.send('hold')
+    await until(async () => (await f.logs()).some(e => e.prompt === 'hold'))
+    await f.driver.inject(injected)
+    await until(async () => (await f.logs()).some(e => e.injected === injected))
+    const log = await f.logs()
+    assert.deepEqual(log.filter(e => e.prompt !== undefined).map(e => e.prompt), [typed, 'hold'])
+    assert.deepEqual(log.filter(e => e.injected !== undefined).map(e => e.injected), [injected])
+  } finally { await f.cleanup() }
+})

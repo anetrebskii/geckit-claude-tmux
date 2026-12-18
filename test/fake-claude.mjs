@@ -16,6 +16,7 @@ let selection = 0
 let menu
 let timer
 let input = ''
+let atLineStart = false
 let busy = false
 let backgroundFile
 let backgroundCount = 0
@@ -147,10 +148,13 @@ process.stdin.on('data', (chunk) => {
     if (enabling && chunk[i] === ' ') { if (mcpFocus < 2) { if (mcpChecked.has(mcpFocus)) mcpChecked.delete(mcpFocus); else mcpChecked.add(mcpFocus); record({ mcpChecked: [...mcpChecked] }); mcpScreen() } continue }
     if (chunk[i] === '\x1b') { record({ escaped: true }); if (!busy && !menu && !trusting) idle(); continue }
     const c = chunk[i]
+    const wasAtLineStart = atLineStart
+    atLineStart = !pasting && c === '\x01'
+    if (atLineStart) continue
     if (c === '\x03') { clearTimeout(timer); queued.length = 0; menu = undefined; record({ stopped: true }); idle(); continue }
     if (c === '\x15') { input = ''; if (menu?.multiple) { menu.checked.delete(2); choices() } record({ clearedInput: true }); continue }
     if ((c === '\r' || c === '\n') && !pasting) {
-      if (input.endsWith('\\')) { input = input.slice(0, -1) + '\n'; continue }
+      if (!wasAtLineStart && input.endsWith('\\')) { input = input.slice(0, -1) + '\n'; continue }
       if (enabling) { if (mcpFocus === 2) { record({ mcpEnabled: [...mcpChecked] }); enabling = false; idle() } continue }
       if (trusting) { if (trustFocus !== 1) process.exit(1); trusting = false; record({ trusted: true }); idle(); continue }
       if (menu) {

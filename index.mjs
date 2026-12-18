@@ -2518,7 +2518,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {
       }
     }
     await ready?.();
-    if (submit) await tmux(["send-keys", "-t", name, "Enter"]);
+    if (submit) await tmux(["send-keys", "-t", name, ...text2.endsWith("\\") ? ["C-a"] : [], "Enter"]);
   };
   const close = async () => {
     if (ended2) return;

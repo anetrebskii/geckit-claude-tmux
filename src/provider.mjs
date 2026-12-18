@@ -407,7 +407,8 @@ function holdTmux(runtime, options, hear, left, sent = () => {}, log = () => {})
       }
     }
     await ready?.();
-    if (submit) await tmux(["send-keys", "-t", name, "Enter"]);
+    // Claude treats Enter immediately after a backslash as a newline. Move to line start before submitting.
+    if (submit) await tmux(["send-keys", "-t", name, ...text.endsWith("\\") ? ["C-a"] : [], "Enter"]);
   };
   const close = async () => {
     if (ended) return;
