@@ -640,3 +640,11 @@ test('checkboxes toggle, submit explicitly, and accept native inline text throug
     await rm(folder, { recursive: true, force: true })
   }
 })
+
+test('blank rows before the lower prompt border still allow turn completion', () => {
+  const prompt = '──────\n❯ try again\n  \n──────\n  auto mode on'
+  assert.equal(terminalScreen(prompt).kind, 'idle')
+  assert.equal(terminalScreen('✻ Working…\n' + prompt).kind, 'working')
+  assert.equal(terminalScreen('──────\n❯ try again\n\nother output\n──────').kind, 'unknown')
+  assert.equal(terminalScreen('──────\n❯ try again\n\n').kind, 'unknown')
+})

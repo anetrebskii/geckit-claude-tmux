@@ -94,7 +94,9 @@ function terminalScreen(text) {
   }
   // Git prints `* main...origin/main`; a spinner's dots end its label.
   const busy = lines.some((line) => /^\s*[✻✽✶✳✢·*].*(?:…|\.\.\.(?=\s|[│┃(]|$)|esc to interrupt|ctrl\+c to interrupt|escape to interrupt)/i.test(line))
-  const bordered = prompt > 0 && /^\s*[─━-]{3}/.test(lines[prompt - 1]) && /^\s*[─━-]{3}/.test(lines[prompt + 1] ?? '')
+  let below = prompt + 1
+  while (lines[below] === '') below++
+  const bordered = prompt > 0 && /^\s*[─━-]{3}/.test(lines[prompt - 1]) && /^\s*[─━-]{3}/.test(lines[below] ?? '')
   const blockedAt = lines.slice(0, prompt).findLastIndex((line) => /^\s*[●•]?\s*UserPromptSubmit operation blocked by hook:\s*$/.test(line))
   const blocked = bordered && blockedAt !== -1 ? lines.slice(blockedAt, prompt - 1).join('\n').replace(/^\s*[●•]\s*/, '').split('\n\nOriginal prompt:')[0].trim() : undefined
   return { kind: busy ? 'working' : bordered ? 'idle' : 'unknown', trust, trustFocus, ...blocked === undefined ? {} : { blocked } }
