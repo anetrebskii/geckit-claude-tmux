@@ -263,6 +263,7 @@ test('reads the plan windows from the /usage screen', () => {
   const now = new Date(2026, 9, 9, 10, 0).getTime()
   const plan = usageScreen('Current session\n████   4% used\nResets 1:40pm (Europe/Samara)\n\nCurrent week (all models)\n██  61% used\nResets Oct 14, 9am (Europe/Samara)\n', now)
   assert.deepEqual(plan, { fiveHour: { part: 0.04, resetsAt: new Date(2026, 9, 9, 13, 40).getTime() }, sevenDay: { part: 0.61, resetsAt: new Date(2026, 9, 14, 9, 0).getTime() } })
+  assert.deepEqual(usageScreen('Current session · 2x\n██ ┃ 4% used\nResets 1:40pm (Europe/Samara) · 3h 42m of 5h\n\nCurrent week (all models) · Up to 2x\n██ ┃ 61% used\nResets Oct 14 at 9am (Europe/Samara) · day 4 of 7\n', now), plan)
   assert.equal(usageScreen('Resets 9am\nCurrent session\n', now), undefined)
   const late = new Date(2026, 9, 9, 23, 0).getTime()
   assert.equal(usageScreen('Current session\n10% used\nResets 2am (Europe/Samara)\n', late).fiveHour.resetsAt, new Date(2026, 9, 10, 2, 0).getTime())

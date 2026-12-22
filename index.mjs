@@ -2694,7 +2694,7 @@ function resetTime(line, now) {
 function usageScreen(text2, now = Date.now()) {
   const lines = plain2(text2).split("\n").map((line) => line.trim());
   const window = (title) => {
-    const at2 = lines.indexOf(title);
+    const at2 = lines.findIndex((line) => line === title || line.startsWith(`${title} \xB7`));
     if (at2 === -1) return void 0;
     const near = lines.slice(at2 + 1, at2 + 4);
     const used = near.map((line) => /(\d+(?:\.\d+)?)% used/.exec(line)).find((found) => found !== null);

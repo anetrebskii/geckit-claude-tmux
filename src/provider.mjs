@@ -579,7 +579,8 @@ function resetTime(line, now) {
 function usageScreen(text, now = Date.now()) {
   const lines = plain(text).split("\n").map((line) => line.trim());
   const window = (title) => {
-    const at = lines.indexOf(title);
+    // Claude Code adds promotions to a title: "Current session · 2x".
+    const at = lines.findIndex((line) => line === title || line.startsWith(`${title} ·`));
     if (at === -1) return void 0;
     const near = lines.slice(at + 1, at + 4);
     const used = near.map((line) => /(\d+(?:\.\d+)?)% used/.exec(line)).find((found) => found !== null);
