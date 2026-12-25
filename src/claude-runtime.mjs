@@ -401,6 +401,29 @@ var list = (value) => Array.isArray(value) ? value : [];
 var MOST = 4e3;
 var WRITES = /* @__PURE__ */ new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 var COMMANDS = /* @__PURE__ */ new Set(["Bash", "PowerShell"]);
+function skillRead(id, file) {
+  const name = /(?:^|\/)([^/]+)\/SKILL\.md$/.exec(file.replaceAll("\\", "/"))?.[1];
+  return name === void 0 ? [] : [{ kind: "skill", use: { id, name, source: file, inferred: true } }];
+}
+function skillsUsed(id, tool, input, said, root) {
+  if (tool === "Skill") {
+    const name = string2(input["skill"]);
+    return name === "" ? [] : [{ kind: "skill", use: { id, name, source: "Skill" } }];
+  }
+  if (tool === "Read") return skillRead(id, string2(input["file_path"]));
+  const command = string2(input["command"]);
+  if (!COMMANDS.has(tool) || !command.includes("SKILL.md") || said.trim() === "") return [];
+  const files = /* @__PURE__ */ new Set();
+  for (const part of command.split(/\s*(?:&&|;|\||\n)\s*/)) {
+    const args = /^(?:rtk (?:proxy )?)?(?:\S*\/)?(?:cat|head|less|more|sed|Get-Content)\s+(.+)$/i.exec(part.trim())?.[1];
+    if (args === void 0) continue;
+    for (const token of args.matchAll(/(?:^|\s)(?:"([^"]+)"|'([^']+)'|(\S+))/g)) {
+      const path = token[1] ?? token[2] ?? token[3] ?? "";
+      if (/[\\/]SKILL\.md$/.test(path)) files.add(path.startsWith("~") ? path : resolve(root, path));
+    }
+  }
+  return [...files].flatMap((file, index) => skillRead(`${id}:${String(index)}`, file));
+}
 function picturesIn(content, budget) {
   const out = [];
   for (const block of list(content)) {
@@ -573,6 +596,7 @@ function toolResults(state, message, out) {
       });
       continue;
     }
+    if (!failed) out.signals.push(...skillsUsed(use, doing.tool, doing.input, said, state.root));
     if (doing.item.what === "") continue;
     if (WRITES.has(doing.tool) && !failed) {
       const path = string2(doing.input["file_path"]) || string2(doing.input["notebook_path"]);
