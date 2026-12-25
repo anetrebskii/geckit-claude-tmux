@@ -713,6 +713,11 @@ function readClaude(state, message) {
   if (message["parent_tool_use_id"] !== void 0 && message["parent_tool_use_id"] !== null) {
     return out;
   }
+  if (type === "assistant") {
+    const inner = object(message["message"]);
+    const blocks2 = list(inner["content"]).map(object);
+    state.answerDue = string2(inner["stop_reason"]) === "end_turn" && blocks2.length > 0 && blocks2.every((block) => string2(block["type"]) === "thinking");
+  } else if (type === "user" || type === "system" && string2(message["subtype"]) === "turn_duration") state.answerDue = false;
   if (type === "system") {
     const subtype = string2(message["subtype"]);
     const blocked = hookBlock(string2(message["content"]));
@@ -2421,6 +2426,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {
           idle = 0;
           return;
         }
+        if (state.answerDue && idle < 20) return;
         if (!await alive()) throw new Error("Claude Code exited.");
         turn = false;
         await clearImages();

@@ -64,6 +64,11 @@ const say = (prompt) => {
     working(); return
   }
   if (prompt === 'quiet') { idle(); return }
+  if (prompt === 'late answer') {
+    write({ type: 'assistant', uuid: 'think-' + ++count, message: { model: 'claude-test', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }] } })
+    idle()
+    timer = setTimeout(() => reply('Late answer'), 2500); return
+  }
   if (prompt === 'hook-stopped') {
     write({ type: 'user', uuid: 'hook-stopped', message: { content: 'Operation stopped by hook: Connect VPN.' } })
     idle(); return

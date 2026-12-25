@@ -642,6 +642,25 @@ test('checkboxes toggle, submit explicitly, and accept native inline text throug
   }
 })
 
+test('waits for the answer Claude writes after its last thinking block before ending the turn', { skip: !available, timeout: 30000 }, async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'claude-late-test-')))
+  const id = randomUUID()
+  const binary = join(dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs')
+  await chmod(binary, 0o755)
+  const events = []
+  const driver = holdTmux({ claudeCommand: () => binary, OFF_PLAN: [], planOnly: () => ({ ...process.env, CLAUDE_CONFIG_DIR: folder }), claudeState, claudeFile: async () => { const file = join(folder, 'projects', folder.replace(/[^A-Za-z0-9]/g, '-'), id + '.jsonl'); return stat(file).then(() => file, () => undefined) }, readClaude }, { id, root: folder, mode: 'manual' }, (event) => events.push(event), () => {})
+  const at = (found) => events.findIndex(found)
+  try {
+    driver.send('late answer')
+    await until(() => at((event) => event.signals.some((signal) => signal.kind === 'ended')) >= 0)
+    const answer = at((event) => event.items.some((item) => item.kind === 'theirs' && item.text === 'Late answer'))
+    assert(answer >= 0 && answer < at((event) => event.signals.some((signal) => signal.kind === 'ended')))
+  } finally {
+    await driver.end()
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
 test('blank rows before the lower prompt border still allow turn completion', () => {
   const prompt = '──────\n❯ try again\n  \n──────\n  auto mode on'
   assert.equal(terminalScreen(prompt).kind, 'idle')

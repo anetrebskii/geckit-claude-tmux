@@ -303,6 +303,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {}, log = () => {})
       if (idle >= 2) {
         await read();
         if (remainder.length !== 0) { idle = 0; return; }
+        if (state.answerDue && idle < 20) return;
         if (!await alive()) throw new Error("Claude Code exited.");
         turn = false;
         await clearImages();
