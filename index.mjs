@@ -2712,13 +2712,13 @@ var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oc
 var HOUR = 36e5;
 var PERIODS = { fiveHour: 5 * HOUR, sevenDay: 7 * 24 * HOUR };
 function resetTime(line, now) {
-  const match = /Resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)/i.exec(line);
+  const match = /Resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:(\d{4}),?\s+)?(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)/i.exec(line);
   if (match === null) return void 0;
-  const [, month, day, hour, minute, half] = match;
+  const [, month, day, year, hour, minute, half] = match;
   const today = new Date(now);
-  const at2 = new Date(today.getFullYear(), month === void 0 ? today.getMonth() : MONTHS.indexOf(month.toLowerCase()), month === void 0 ? today.getDate() : Number(day), Number(hour) % 12 + (half.toLowerCase() === "pm" ? 12 : 0), Number(minute ?? 0));
+  const at2 = new Date(year === void 0 ? today.getFullYear() : Number(year), month === void 0 ? today.getMonth() : MONTHS.indexOf(month.toLowerCase()), month === void 0 ? today.getDate() : Number(day), Number(hour) % 12 + (half.toLowerCase() === "pm" ? 12 : 0), Number(minute ?? 0));
   if (month === void 0 && at2.getTime() <= now) at2.setDate(at2.getDate() + 1);
-  if (month !== void 0 && at2.getTime() < now - 24 * HOUR) at2.setFullYear(at2.getFullYear() + 1);
+  if (month !== void 0 && year === void 0 && at2.getTime() < now - 24 * HOUR) at2.setFullYear(at2.getFullYear() + 1);
   return at2.getTime();
 }
 function usageScreen(text2, now = Date.now()) {
