@@ -5,6 +5,7 @@
     "id": "claude-tmux",
     "family": "claude",
     "transport": "tmux",
+    "compactCommand": "/compact",
     "name": "Claude Code (tmux)",
     "shortName": "Claude",
     "icon": "tmux",

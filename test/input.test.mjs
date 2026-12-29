@@ -23,8 +23,26 @@ async function fixture(id = randomUUID()) {
   const events = [], sent = []
   const driver = holdTmux({ tmux: async () => ({ file: wrapper, server: ['-L', server] }), claudeCommand: () => new URL('./fake-claude.mjs', import.meta.url).pathname, OFF_PLAN: [], planOnly: () => ({ ...process.env, CLAUDE_CONFIG_DIR: folder }), claudeState, readClaude, claudeFile: () => stat(file).then(() => file, () => undefined) }, { id, root: folder, mode: 'manual' }, (event) => events.push(event), () => {}, (kind) => sent.push(kind))
   const rows = async (file) => (await readFile(file, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(JSON.parse)
-  return { folder, driver, sent, logs: () => rows(join(folder, id + '.log')), commands: () => rows(commandLog), ended: () => events.flatMap(e => e.signals).filter(s => s.kind === 'ended'), asks: () => events.flatMap(e => e.signals).filter(s => s.kind === 'asks'), buffers: () => { try { return execFileSync(binary, ['-L', server, 'list-buffers'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return '' } }, cleanup: async () => { await driver.end(); try { execFileSync(binary, ['-L', server, 'kill-server'], { stdio: 'ignore' }) } catch {} await rm(folder, { recursive: true, force: true }) } }
+  return { folder, driver, sent, events, logs: () => rows(join(folder, id + '.log')), commands: () => rows(commandLog), ended: () => events.flatMap(e => e.signals).filter(s => s.kind === 'ended'), asks: () => events.flatMap(e => e.signals).filter(s => s.kind === 'asks'), buffers: () => { try { return execFileSync(binary, ['-L', server, 'list-buffers'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return '' } }, cleanup: async () => { await driver.end(); try { execFileSync(binary, ['-L', server, 'kill-server'], { stdio: 'ignore' }) } catch {} await rm(folder, { recursive: true, force: true }) } }
 }
+
+test('native /compact finishes on a summary boundary without an assistant reply', { skip: binary === undefined, timeout: 30000 }, async () => {
+  const { provider } = JSON.parse(await readFile(new URL('../geckit-plugin.json', import.meta.url), 'utf8'))
+  assert.equal(provider.compactCommand, '/compact')
+  const f = await fixture()
+  try {
+    f.driver.send(provider.compactCommand)
+    await until(() => f.ended().length === 1)
+    assert.equal(f.ended()[0].how, 'done')
+    assert(f.events.some(e => e.items.some(item => item.note === 'summarised')))
+    assert(f.events.some(e => e.signals.some(s => s.kind === 'spend' && s.used === 7200)))
+    f.driver.send('continue')
+    await until(() => f.ended().length === 2)
+    assert.deepEqual((await f.logs()).filter(e => e.prompt !== undefined).map(e => e.prompt), ['/compact', 'continue'])
+  } finally {
+    await f.cleanup()
+  }
+})
 
 test('types through 80 Unicode characters, then types a 12-character prefix and pastes exact multiline input', { skip: binary === undefined, timeout: 30000 }, async () => {
   const f = await fixture()

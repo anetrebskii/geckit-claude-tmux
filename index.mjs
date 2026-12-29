@@ -12,6 +12,7 @@ var geckit_plugin_default = {
     id: "claude-tmux",
     family: "claude",
     transport: "tmux",
+    compactCommand: "/compact",
     name: "Claude Code (tmux)",
     shortName: "Claude",
     icon: "tmux",
@@ -2338,7 +2339,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {
         activity = true;
       }
       const model = type === "assistant" ? string8(object4(entry["message"])["model"]) : "";
-      if (type === "assistant" && parsed.items.length > 0) activity = true;
+      if (type === "assistant" && parsed.items.length > 0 || entry["subtype"] === "compact_boundary") activity = true;
       if (!turn && parsed.items.some((item) => item.kind === "theirs")) {
         turn = true;
         emit([], [], [{ kind: "begun" }]);

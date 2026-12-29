@@ -218,7 +218,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {}, log = () => {})
       const rejection = parsed.signals.find((signal) => signal.kind === "ended" && signal.how === "blocked") ?? (typeof state.hookBlocked === "string" ? { text: state.hookBlocked } : void 0);
       if (rejection !== void 0) { failure = rejection.text ?? "Blocked by hook."; blocked = true; activity = true; }
       const model = type === "assistant" ? string(object(entry["message"])["model"]) : "";
-      if (type === "assistant" && parsed.items.length > 0) activity = true;
+      if ((type === "assistant" && parsed.items.length > 0) || entry["subtype"] === "compact_boundary") activity = true;
       if (!turn && parsed.items.some((item) => item.kind === "theirs")) {
         turn = true;
         emit([], [], [{ kind: "begun" }]);
