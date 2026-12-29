@@ -657,12 +657,12 @@ function readClaude(state, message) {
   if (message["parent_tool_use_id"] !== void 0 && message["parent_tool_use_id"] !== null) {
     return out;
   }
+  // The screen can look idle before Claude Code has flushed the turn's last entries, even its final thinking block.
+  // Once the model has spoken, only turn_duration closes the turn; a new prompt or an interruption clears the wait.
   if (type === "assistant") {
-    const inner = object(message["message"]);
-    const blocks = list(inner["content"]).map(object);
-    // Claude Code writes the last thinking block first and the answer a moment later, while the screen can already look idle.
-    state.answerDue = string2(inner["stop_reason"]) === "end_turn" && blocks.length > 0 && blocks.every((block) => string2(block["type"]) === "thinking");
-  } else if (type === "user" || type === "system" && string2(message["subtype"]) === "turn_duration") state.answerDue = false;
+    const model = string2(object(message["message"])["model"]);
+    if (model !== "" && model !== "<synthetic>") state.answerDue = true;
+  } else if (type === "user" && !list(object(message["message"])["content"]).some((block) => string2(object(block)["type"]) === "tool_result") || type === "system" && string2(message["subtype"]) === "turn_duration") state.answerDue = false;
   if (type === "system") {
     const subtype = string2(message["subtype"]);
     const blocked = hookBlock(string2(message["content"]));

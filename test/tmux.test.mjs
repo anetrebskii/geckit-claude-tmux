@@ -663,6 +663,27 @@ test('waits for the answer Claude writes after its last thinking block before en
   }
 })
 
+test('waits for turn_duration when the screen goes idle before Claude flushes the final answer', { skip: !available, timeout: 30000 }, async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'claude-flush-test-')))
+  const id = randomUUID()
+  const binary = join(dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs')
+  await chmod(binary, 0o755)
+  const events = []
+  const driver = holdTmux({ claudeCommand: () => binary, OFF_PLAN: [], planOnly: () => ({ ...process.env, CLAUDE_CONFIG_DIR: folder }), claudeState, claudeFile: async () => { const file = join(folder, 'projects', folder.replace(/[^A-Za-z0-9]/g, '-'), id + '.jsonl'); return stat(file).then(() => file, () => undefined) }, readClaude }, { id, root: folder, mode: 'manual' }, (event) => events.push(event), () => {})
+  const at = (found) => events.findIndex(found)
+  const ended = (event) => event.signals.some((signal) => signal.kind === 'ended')
+  try {
+    driver.send('late flush')
+    await until(() => at(ended) >= 0)
+    const answer = at((event) => event.items.some((item) => item.kind === 'theirs' && item.text === 'Flushed answer'))
+    assert(answer >= 0 && answer < at(ended), 'the answer belongs to the turn it ends')
+    assert.equal(events.filter(ended).length, 1)
+  } finally {
+    await driver.end()
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
 test('blank rows before the lower prompt border still allow turn completion', () => {
   const prompt = '──────\n❯ try again\n  \n──────\n  auto mode on'
   assert.equal(terminalScreen(prompt).kind, 'idle')

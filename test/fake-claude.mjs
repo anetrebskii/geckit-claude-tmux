@@ -45,6 +45,7 @@ const choices = () => {
 }
 const reply = (text) => {
   write({ type: 'assistant', uuid: 'reply-' + ++count, message: { model: 'claude-test', stop_reason: 'end_turn', content: [{ type: 'text', text }] } })
+  write({ type: 'system', subtype: 'turn_duration', durationMs: 100 })
   idle()
 }
 const say = (prompt) => {
@@ -68,6 +69,15 @@ const say = (prompt) => {
     write({ type: 'assistant', uuid: 'think-' + ++count, message: { model: 'claude-test', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }] } })
     idle()
     timer = setTimeout(() => reply('Late answer'), 2500); return
+  }
+  if (prompt === 'late flush') {
+    write({ type: 'assistant', uuid: 'tool-' + ++count, message: { model: 'claude-test', content: [{ type: 'tool_use', id: 'late-use', name: 'Bash', input: { command: 'true' } }] } })
+    write({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'late-use', content: '' }] } })
+    idle()
+    timer = setTimeout(() => {
+      write({ type: 'assistant', uuid: 'think-' + ++count, message: { model: 'claude-test', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }] } })
+      timer = setTimeout(() => reply('Flushed answer'), 1500)
+    }, 2000); return
   }
   if (prompt === 'hook-stopped') {
     write({ type: 'user', uuid: 'hook-stopped', message: { content: 'Operation stopped by hook: Connect VPN.' } })
