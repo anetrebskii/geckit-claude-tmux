@@ -458,7 +458,10 @@ test('sends through tmux, tails JSONL, and confirms native lifecycle and approva
   const file = join(folder, 'projects', folder.replace(/[^A-Za-z0-9]/g, '-'), id + '.jsonl')
   const log = join(folder, id + '.log')
   const exists = (path) => stat(path).then(() => true, () => false)
+  // Its own server: a new tmux session takes the server's environment, and CLAUDE_TEST_TRUST must reach the fake.
+  const server = 'passive-' + randomUUID()
   const host = {
+    tmux: async () => ({ file: 'tmux', server: ['-L', server] }),
     claudeCommand: () => binary,
     OFF_PLAN: [],
     planOnly: () => ({ ...process.env, CLAUDE_CONFIG_DIR: folder, CLAUDE_TEST_TRUST: '1', GECKIT_SOURCE_CLI: 'secret-marker' }),
@@ -576,6 +579,7 @@ test('sends through tmux, tails JSONL, and confirms native lifecycle and approva
     assert.equal(ended().at(-1).text, 'Claude Code exited.')
   } finally {
     await driver.end()
+    try { execFileSync('tmux', ['-L', server, 'kill-server'], { stdio: 'ignore' }) } catch {}
     await rm(folder, { recursive: true, force: true })
   }
 })
