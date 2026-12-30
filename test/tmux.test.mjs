@@ -569,8 +569,13 @@ test('sends through tmux, tails JSONL, and confirms native lifecycle and approva
     assert.equal(ended().at(-1).how, 'failed')
     assert.equal(ended().at(-1).text, 'API Error: rate limit reached')
 
-    driver.send('recovered')
+    driver.send('signed-out')
     await until(() => ended().length === 13)
+    assert.equal(ended().at(-1).how, 'signedOut', 'an expired login ends the turn as signed out, not failed')
+    assert.match(ended().at(-1).text, /Please run \/login/)
+
+    driver.send('recovered')
+    await until(() => ended().length === 14)
     assert.equal(ended().at(-1).how, 'done', 'a real response clears a recovered API error')
 
     driver.send('crash')

@@ -97,9 +97,10 @@ const say = (prompt) => {
   }
   working()
   if (prompt === 'hold') return
-  if (['synthetic', 'api-error', 'recovered'].includes(prompt)) {
-    write({ type: 'assistant', uuid: 'synthetic-' + ++count, isApiErrorMessage: prompt !== 'synthetic', message: { model: '<synthetic>', stop_reason: 'stop_sequence', content: [{ type: 'text', text: prompt === 'synthetic' ? 'No response requested.' : 'API Error: rate limit reached' }] } })
-    if (prompt === 'api-error') { idle(); return }
+  if (['synthetic', 'api-error', 'signed-out', 'recovered'].includes(prompt)) {
+    const text = prompt === 'synthetic' ? 'No response requested.' : prompt === 'signed-out' ? 'Please run /login · API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}' : 'API Error: rate limit reached'
+    write({ type: 'assistant', uuid: 'synthetic-' + ++count, isApiErrorMessage: prompt !== 'synthetic', message: { model: '<synthetic>', stop_reason: 'stop_sequence', content: [{ type: 'text', text }] } })
+    if (prompt === 'api-error' || prompt === 'signed-out') { idle(); return }
     timer = setTimeout(() => reply('answer: ' + prompt), 100)
     return
   }

@@ -63,7 +63,8 @@ function accountFrom(out) {
     if (said["loggedIn"] !== true) return { here: true, signedIn: false };
     const plan2 = planName(string(said["subscriptionType"]));
     const who = whoFrom(string(said["orgId"]) || void 0, string(said["email"]) || void 0);
-    return { here: true, signedIn: true, ...plan2 === "" ? { key: true } : { plan: plan2 }, ...who === void 0 ? {} : { who } };
+    const expiresAt = Date.parse(string(said["loginExpiresAt"]));
+    return { here: true, signedIn: true, ...plan2 === "" ? { key: true } : { plan: plan2 }, ...who === void 0 ? {} : { who }, ...Number.isNaN(expiresAt) ? {} : { expiresAt } };
   } catch {
     return { here: true, signedIn: void 0 };
   }
@@ -1803,6 +1804,8 @@ function searchClaude(roots, asked, foldersOf = folders) {
 }
 export {
   OFF_PLAN,
+  SIGNED_OUT,
+  accountFrom,
   claudeAccount,
   claudeCommand,
   claudeFile,

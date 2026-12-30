@@ -11,6 +11,7 @@ import * as claude from "./claude-runtime.mjs";
 import { backgroundTasks } from "./background-tasks.mjs";
 import { backgroundDiscovery } from "./background-discovery.mjs";
 import { findTmux, locateTmux } from "./tmux-binary.mjs";
+import { checkClaudeCode, readClaudeSignIn, signInWith } from "./sign-in.mjs";
 const typingDelay = () => 15 + Math.floor(Math.random() * 31);
 const object = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
 const string = (value) => typeof value === "string" ? value : "";
@@ -307,7 +308,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {}, log = () => {})
         if (!await alive()) throw new Error("Claude Code exited.");
         turn = false;
         await clearImages();
-        emit([], [], [{ kind: "ended", how: stopping ? "stopped" : blocked ? "blocked" : failure === "" ? "done" : "failed", ...failure === "" ? {} : { text: failure } }]);
+        emit([], [], [{ kind: "ended", how: stopping ? "stopped" : blocked ? "blocked" : failure === "" ? "done" : claude.SIGNED_OUT.test(failure) ? "signedOut" : "failed", ...failure === "" ? {} : { text: failure } }]);
         stopping = false;
         activity = false;
         idle = 0;
@@ -706,6 +707,7 @@ function create(context = {}) {
     available: true, subscriptionOnly: true, images: true, remoteControl: false, nativeGoals: false, idleMs: 3600000, waitForExit: true,
     instructions: "own", setInstructions: async (_enabled, _names, given) => { browser = given; },
     account: () => claude.claudeAccount(),
+    signIn: () => { const env = claude.planOnly(); return signInWith({ command: claude.claudeCommand(env), args: ["auth", "login"], env, read: readClaudeSignIn, check: checkClaudeCode, asksCode: true }); },
     program: () => claude.claudeProgram(),
     models: async () => {
       const found = await claude.claudeModels();

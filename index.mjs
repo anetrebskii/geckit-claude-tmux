@@ -32,7 +32,7 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { createInterface as createInterface4 } from "node:readline";
 import { mkdir, mkdtemp, open as open5, rm as rm2, stat as stat3, writeFile } from "node:fs/promises";
-import { homedir as homedir6, tmpdir } from "node:os";
+import { homedir as homedir7, tmpdir } from "node:os";
 import { join as join6 } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -40,6 +40,8 @@ import { setTimeout as delay } from "node:timers/promises";
 var claude_runtime_exports = {};
 __export(claude_runtime_exports, {
   OFF_PLAN: () => OFF_PLAN,
+  SIGNED_OUT: () => SIGNED_OUT,
+  accountFrom: () => accountFrom,
   claudeAccount: () => claudeAccount,
   claudeCommand: () => claudeCommand,
   claudeFile: () => claudeFile,
@@ -137,7 +139,8 @@ function accountFrom(out) {
     if (said["loggedIn"] !== true) return { here: true, signedIn: false };
     const plan2 = planName(string(said["subscriptionType"]));
     const who = whoFrom(string(said["orgId"]) || void 0, string(said["email"]) || void 0);
-    return { here: true, signedIn: true, ...plan2 === "" ? { key: true } : { plan: plan2 }, ...who === void 0 ? {} : { who } };
+    const expiresAt = Date.parse(string(said["loginExpiresAt"]));
+    return { here: true, signedIn: true, ...plan2 === "" ? { key: true } : { plan: plan2 }, ...who === void 0 ? {} : { who }, ...Number.isNaN(expiresAt) ? {} : { expiresAt } };
   } catch {
     return { here: true, signedIn: void 0 };
   }
@@ -2131,6 +2134,70 @@ var findTmux = () => located ??= locateTmux().catch((error) => {
   throw error;
 });
 
+// src/sign-in.mjs
+import { spawn as spawn4 } from "node:child_process";
+import { homedir as homedir6 } from "node:os";
+var WAIT_LINK = 3e4;
+var plainOutput = (text2) => text2.replace(/\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+var reasonOf = (printed2) => plainOutput(printed2).split(/\r?\n/).map((line) => line.replace(/^.*?>\s*/, "").trim()).filter((line) => line !== "").at(-1) ?? "The sign-in ended without signing in.";
+function signInWith(cli) {
+  return new Promise((ready, refuse) => {
+    const child = spawn4(cli.command, [...cli.args], { cwd: homedir6(), env: cli.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    let printed2 = "";
+    let shown2;
+    let settle;
+    const done = new Promise((ok, fail) => {
+      settle = { ok, fail };
+    });
+    done.catch(() => void 0);
+    const waiting = setTimeout(() => {
+      if (shown2 === void 0) {
+        child.kill();
+        refuse(new Error("The sign-in page did not come."));
+      }
+    }, WAIT_LINK);
+    const heard = (chunk) => {
+      printed2 += chunk.toString("utf8");
+      if (shown2 !== void 0) return;
+      shown2 = cli.read(plainOutput(printed2));
+      if (shown2 === void 0) return;
+      clearTimeout(waiting);
+      ready({
+        ...shown2,
+        asksCode: cli.asksCode,
+        enter: (code) => {
+          const refused2 = cli.check?.(code.trim());
+          if (refused2 !== void 0) throw new Error(refused2);
+          child.stdin.write(`${code.trim()}
+`);
+        },
+        done,
+        cancel: () => {
+          child.kill();
+        }
+      });
+    };
+    child.stdout.on("data", heard);
+    child.stderr.on("data", heard);
+    child.on("error", (error) => {
+      clearTimeout(waiting);
+      refuse(error);
+      settle?.fail(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(waiting);
+      if (shown2 === void 0) refuse(new Error(reasonOf(printed2)));
+      if (code === 0) settle?.ok();
+      else settle?.fail(new Error(code === null ? "The sign-in was cancelled." : reasonOf(printed2)));
+    });
+  });
+}
+var readClaudeSignIn = (printed2) => {
+  const link = /visit:\s*(https:\/\/\S+)/.exec(printed2)?.[1];
+  return link === void 0 ? void 0 : { link };
+};
+var checkClaudeCode = (code) => /^[^#\s]+#[^#\s]+$/.test(code) ? void 0 : "That doesn't look like the full code. Copy all of it, including the # in the middle.";
+
 // src/provider.mjs
 var typingDelay = () => 15 + Math.floor(Math.random() * 31);
 var object4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
@@ -2430,7 +2497,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {
         if (!await alive()) throw new Error("Claude Code exited.");
         turn = false;
         await clearImages();
-        emit([], [], [{ kind: "ended", how: stopping ? "stopped" : blocked ? "blocked" : failure === "" ? "done" : "failed", ...failure === "" ? {} : { text: failure } }]);
+        emit([], [], [{ kind: "ended", how: stopping ? "stopped" : blocked ? "blocked" : failure === "" ? "done" : SIGNED_OUT.test(failure) ? "signedOut" : "failed", ...failure === "" ? {} : { text: failure } }]);
         stopping = false;
         activity = false;
         idle = 0;
@@ -2480,7 +2547,7 @@ function holdTmux(runtime, options, hear, left, sent = () => {
     }
     const env = environment();
     const omitted = [...OFF_PLAN2, ...Object.keys(planOnly2()).filter((key) => key.startsWith("GECKIT_"))];
-    const config = env.CLAUDE_CONFIG_DIR ?? join6(homedir6(), ".claude");
+    const config = env.CLAUDE_CONFIG_DIR ?? join6(homedir7(), ".claude");
     const launch = ["exec", "env", ...omitted.flatMap((key) => ["-u", key]), `PATH=${env.PATH ?? ""}`, ...env.CLAUDE_CONFIG_DIR === void 0 ? [] : [`CLAUDE_CONFIG_DIR=${env.CLAUDE_CONFIG_DIR}`], claudeCommand2(env), ...terminalArgs(recovering && path !== void 0 ? { ...options, resume: true } : options, config)].map(quote).join(" ");
     if (ended2 || stopping) return;
     await tmux(["new-session", "-d", "-s", name, "-x", "140", "-y", "50", "-c", options.root, launch, ";", "set-option", "-p", "-t", name, "remain-on-exit", "on"]);
@@ -2872,6 +2939,10 @@ function create(context = {}) {
       browser = given;
     },
     account: () => claudeAccount(),
+    signIn: () => {
+      const env = planOnly();
+      return signInWith({ command: claudeCommand(env), args: ["auth", "login"], env, read: readClaudeSignIn, check: checkClaudeCode, asksCode: true });
+    },
     program: () => claudeProgram(),
     models: async () => {
       const found = await claudeModels();
