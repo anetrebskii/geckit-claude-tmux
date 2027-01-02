@@ -48,6 +48,21 @@ function terminalScreen(text) {
   const hook = hookAt !== -1 && /(?:^|\n)\s*Do you want to proceed\?\s*\n\s*(?:[❯›>]\s*)?1[.)]\s+Yes\s*\n\s*(?:[❯›>]\s*)?2[.)]\s+No\s*(?:\n\s*Esc to cancel[^\n]*)?\s*$/.test(lines.slice(hookAt).join('\n'))
   const mcpAt = lines.findLastIndex((line) => /^\s*\d+ new MCP servers? found in this project\s*$/.test(line));
   const footer = lines.findLastIndex((line) => line.trim() !== '');
+  if (/^\s*enter to confirm\s*·\s*esc to cancel$/i.test(lines[footer] ?? '')) {
+    const start = lines.findLastIndex((line) => line.trim() === 'Turn on computer use?')
+    if (start !== -1) {
+      const dialog = lines.slice(start, footer).map((line) => line.trim()).filter(Boolean)
+      const rows = dialog.slice(-3)
+      const labels = ['Not now', 'Turn off', 'Turn on']
+      const focus = rows.findIndex((row) => /^[❯›>]/.test(row))
+      if (focus !== -1) rows[focus] = rows[focus].replace(/^[❯›>]\s*/, '')
+      if (focus !== -1 && labels.every((label, at) => rows[at] === label)) {
+        const title = dialog.slice(0, -3).join('\n')
+        const options = labels.map((label) => ({ label, key: 'Enter' }))
+        return { kind: 'question', title, options, focus, signature: JSON.stringify({ title, options }), trust: false, trustFocus: -1 }
+      }
+    }
+  }
   if (mcpAt > prompt && /Space to select\s*·\s*Esc to reject all\s*$/.test(lines[footer] ?? '')) {
     const titleEnd = lines.findIndex((line, at) => at > mcpAt && /^\s*(?:[❯›>]\s*)?\[[ ✓✔xX]\]\s+/.test(line));
     const rows = lines.slice(titleEnd, footer).filter((line) => line.trim() !== '');
@@ -528,6 +543,14 @@ function holdTmux(runtime, options, hear, left, sent = () => {}, log = () => {})
           if (distance !== 0) {
             await tmux(["send-keys", "-t", name, ...Array.from({ length: Math.abs(distance) }, () => distance < 0 ? "Up" : "Down")]);
             await delay(100);
+          }
+          if (distance !== 0 && key === "Enter") {
+            const moved = terminalScreen(await tmux(["capture-pane", "-p", "-t", name]));
+            if (moved.signature !== current.signature || moved.focus !== index) {
+              resolveQuestion();
+              if (moved.kind === "question") ask(moved);
+              return;
+            }
           }
           if (ended || stopping) return;
           await tmux(["send-keys", "-t", name, key]);

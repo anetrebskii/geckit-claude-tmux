@@ -222,7 +222,23 @@ test('recognizes answer review without a navigation footer', async () => {
   assert.equal(terminalScreen('Example:\n❯ 1. Submit answers\n  2. Cancel\n').kind, 'unknown')
 })
 
-test('submits or cancels native answer review through tmux', { skip: !available, timeout: 15000 }, async () => {
+test('recognizes only a complete, active computer use confirmation', async () => {
+  const dialog = await readFile(new URL('./computer-use.txt', import.meta.url), 'utf8')
+  const screen = terminalScreen(dialog)
+  assert.equal(screen.kind, 'question')
+  assert.equal(screen.focus, 0)
+  assert(screen.title.startsWith('Turn on computer use?'))
+  assert(screen.title.includes('deleting files anywhere'))
+  assert.equal(terminalScreen(dialog.replace('Turn off', '')).kind, 'unknown')
+  assert.equal(terminalScreen(dialog.replace('❯', ' ')).kind, 'unknown')
+  assert.equal(terminalScreen(dialog + idle).kind, 'idle')
+})
+
+for (const [prompt, options, summary] of [
+  ['review', ['Submit answers', 'Cancel'], 'Yes, edit both'],
+  ['review-with-divider', ['Submit answers', 'Cancel'], 'Yes, edit both'],
+  ['computer-use', ['Not now', 'Turn off', 'Turn on'], 'Claude takes screenshots'],
+]) test(`waits for explicit choices through tmux: ${prompt}`, { skip: !available, timeout: 15000 }, async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'claude-review-test-')))
   const id = randomUUID()
   const binary = join(dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs')
@@ -239,14 +255,14 @@ test('submits or cancels native answer review through tmux', { skip: !available,
   const ended = () => signals().filter((signal) => signal.kind === 'ended')
   const logs = async () => (await readFile(join(folder, id + '.log'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   try {
-    for (const [index, choice] of ['Submit answers', 'Cancel', 'Submit answers', 'Cancel'].entries()) {
-      driver.send(index < 2 ? 'review' : 'review-with-divider')
+    for (const [index, choice] of options.entries()) {
+      driver.send(prompt)
       await until(() => asks().length === index + 1)
       const ask = asks().at(-1)
-      assert.deepEqual(ask.wanted.choices, ['Submit answers', 'Cancel'])
-      assert(ask.wanted.question.includes('Yes, edit both'))
+      assert.deepEqual(ask.wanted.choices, options)
+      assert(ask.wanted.question.includes(summary))
       await delay(600)
-      assert.equal((await logs()).filter((line) => line.choice).length, index, 'review waits for an explicit choice')
+      assert.equal((await logs()).filter((line) => line.choice).length, index, 'waits for an explicit choice')
       await assert.rejects(driver.inject('continue'), /question/)
       driver.answer(ask.ask, choice)
       await until(() => ended().length === index + 1)

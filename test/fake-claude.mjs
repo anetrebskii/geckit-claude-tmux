@@ -35,6 +35,11 @@ const paint = (text) => process.stdout.write('\x1b[2J\x1b[H' + text)
 const idle = () => { busy = false; paint('Claude Code\n────────────────────\n❯\u00a0Try "ask anything"\n────────────────────\n  auto mode on\n') }
 const working = () => { busy = true; paint('Claude Code\n✶ Working…\n────────────────────\n❯\u00a0\n────────────────────\n') }
 const choices = () => {
+  if (menu.computerUse) {
+    const text = menu.title.replace('❯ ', '  ').replace('    ' + menu.options[selection], '  ❯ ' + menu.options[selection])
+    paint((text + '\n').split('\n').map((line) => line.padEnd(77) + '│').join('\n'))
+    return
+  }
   if (menu.multiple) {
     const text = `${menu.title}\n${menu.options.map((label, i) => `${i === selection ? '❯' : ' '} ${i === 3 ? '   ' : `${i < 3 ? i + 1 : i}.`} ${i < 3 ? `[${menu.checked.has(i) ? '✓' : ' '}] ` : ''}${i === 2 && input ? input : label}`).join('\n')}\n\nEnter to select · ↑/↓ to navigate · Esc to cancel\n`
     paint(menu.divider ? text.split('\n').map((line) => line.padEnd(77) + '│').join('\n') : text)
@@ -112,6 +117,11 @@ const say = (prompt) => {
   }
   if (prompt === 'review' || prompt === 'review-with-divider') {
     menu = { title: '────────────────────\n← ☒ Scope ☒ Files ✔ Submit →\n\nReview your answers\n\n ● Where should the demo run?\n   → Local demo (Recommended)\n ● May we edit both files?\n   → Yes, edit both\n', options: ['Submit answers', 'Cancel'], review: true, divider: prompt === 'review-with-divider' }
+    selection = 0
+    choices(); return
+  }
+  if (prompt === 'computer-use') {
+    menu = { title: readFileSync(new URL('./computer-use.txt', import.meta.url), 'utf8'), options: ['Not now', 'Turn off', 'Turn on'], computerUse: true }
     selection = 0
     choices(); return
   }
